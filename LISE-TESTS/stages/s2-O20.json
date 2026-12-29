@@ -1,0 +1,13 @@
+{
+  "stage": 2,
+  "N": 12,
+  "Z": 8,
+  "nr": 4,
+  "dr": 1.25,
+  "nz": 8,
+  "dz": 1.25,
+  "regulator": "legacy",
+  "device": "cpu",
+  "steps": 3,
+  "dt": 0.01
+}

@@ -1,0 +1,16 @@
+{
+  "N": 12,
+  "Z": 8,
+  "nr": 10,
+  "dr": 0.75,
+  "nz": 20,
+  "dz": 0.75,
+  "regulator": "legacy",
+  "wave_number": 0.22,
+  "pair_phase": [
+    0,
+    0
+  ],
+  "dt": 0.2,
+  "steps": 1200
+}

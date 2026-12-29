@@ -1,0 +1,35 @@
+{
+  "card": {
+    "N": 8,
+    "Z": 8,
+    "nr": 6,
+    "dr": 1.25,
+    "nz": 12,
+    "dz": 1.25,
+    "regulator": "legacy",
+    "wave_number": 0.22,
+    "pair_phase": [
+      0,
+      0
+    ],
+    "dt": 0.2,
+    "steps": 1200
+  },
+  "seed_sha256": "74128abc351c8e30ef7987c8dfc47e91f4b80313be9220ae50cf04cbbf4a90fe",
+  "device": "cpu",
+  "folded": true,
+  "method": "rk4",
+  "start": 0,
+  "steps": 1200,
+  "dt": 0.2,
+  "stride": 5,
+  "seconds": 1146.7122508846223,
+  "s_per_step": 0.955593542403852,
+  "drift": [
+    4.973799150320701e-14,
+    3.375077994860476e-14,
+    1.751189699916722e-07
+  ],
+  "projector": 1.84173219007286e-07,
+  "rss_MiB": 348.51953125
+}

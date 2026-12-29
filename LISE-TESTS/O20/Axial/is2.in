@@ -1,0 +1,21 @@
+# O20 axial CPU, lengths in fm
+N 12
+Z 8
+
+nr 4
+dr 1.25
+
+nz 8
+dz 1.25
+
+force 7
+pairing 1
+coulomb 1
+boundary wall
+regulator legacy
+niter 100
+alpha_mix 0.25
+mode is2
+steps 8
+dt 0.008415760507937044
+eta 0.0001

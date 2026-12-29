@@ -1,0 +1,12 @@
+{
+  "stage": 6,
+  "N": 12,
+  "Z": 8,
+  "nr": 3,
+  "dr": 1.6666666666666667,
+  "nz": 6,
+  "dz": 1.6666666666666667,
+  "regulator": "legacy",
+  "lambda_xy": 0.02,
+  "angular_samples": 192
+}
