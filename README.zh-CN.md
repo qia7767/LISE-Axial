@@ -1,65 +1,128 @@
 # LISE-Axial
 
-**[下载 v0.1.0 正式版 ZIP](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip)** · [SHA-256 校验文件](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip.sha256) · [发布说明](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0) · [English](README.md)
+[English](README.md) · **简体中文**
 
-LISE-Axial 是用 Python 编写的轴对称核结构与动力学求解器，在柱坐标下求解 Hartree–Fock–Bogoliubov（HFB）方程。首次使用建议从 ²⁰O 算例开始，先求静态初态，再观察中子配对激发后的含时响应。CPU 算例只需 Python、NumPy 和 SciPy，无需显卡或编译 C/CUDA 程序。
+**[下载 v0.1.0 正式版 ZIP](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip)** · [SHA-256 校验文件](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip.sha256) · [发布说明](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0) · Linux / Python / FP64
 
-压缩包包含求解器、输入卡、测试和精选参考数据。解压后，在包含 `check.py` 的目录打开终端。也可以用 `git clone --branch v0.1.0 https://github.com/qia7767/LISE-Axial.git` 获取相同版本。
+LISE-Axial 用于轴对称原子核的 Hartree–Fock–Bogoliubov（HFB）静态计算及含时演化（TDHFB）。程序在柱坐标 r、z 上计算，利用绕 z 轴的对称性按角动量投影 Ω 分块，适用于氧同位素基态、小振幅响应、阻塞态和轴向形变研究。
 
-## 安装与验证
+[快速开始](#快速开始) · [功能与验证](#功能与验证) · [输入卡](#输入卡) · [GPU 运行](#gpu-运行) · [已知限制](#已知限制) · [许可证](LICENSE)
 
-主要验证环境为 Linux CPU 双精度计算。以下命令会创建独立 Python 3 环境并运行 31 项 CPU 测试，各组应以 `OK` 结束。
+> 建议先用 CPU 完成 ²⁰O 快速测试。非中心碰撞会破坏轴对称性，仓库中的相关原型额外引入方位角模式或三维壳层基底。不要将这些算例的物理结论、用时或内存占用直接套用到二维求解器。
 
-```bash
+## 快速开始
+
+在项目根目录运行。CPU 路径只需要 Python 3、NumPy 和 SciPy。GPU 是可选依赖。
+
+~~~bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install numpy scipy
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-python check.py
-```
-
-## 运行算例
-
-### 1. ²⁰O 配对响应
-
-```bash
-python LISE-Axial/run.py --input LISE-TESTS/O20/Axial/gpv.in --out runs/o20
-```
-
-[快速输入卡](LISE-TESTS/O20/Axial/gpv.in)使用 4 × 8 网格，格距 1.25 fm，计算区域半径 5 fm、轴向长度 10 fm。正、负、零激发各演化 8 步。每张输入卡请单独启动进程，重复运行时请换用新的输出目录。
-
-| `runs/o20/` 中的文件 | 核对内容 |
-|---|---|
-| `summary.json` | 网格、计算后端、迭代次数、末次残差与能量 |
-| `scf.csv` | 各次自洽迭代的能量、粒子数与场残差 |
-| `density.csv` 和 `static.npz` | 空间密度和静态初态 |
-| `plus.dat`、`minus.dat`、`zero.dat` | 时间、粒子数、配对观测量、FX、FY 和能量 |
-
-本次发布前的 CPU 复核中，静态求解经过 33 次迭代，末次场残差约为 6.37 × 10⁻⁸。数值库不同可能导致结果略有差异。这个小算例用于检查计算流程，提取物理谱还需要更长时间的演化和收敛性研究。
-
-### 2. ¹⁸F 构型扫描
-
-```bash
 mkdir -p runs
-python LISE-Axial/survey.py LISE-TESTS/survey/F18-multi.json runs/F18.json
-```
+python -B LISE-Axial/run.py --input LISE-TESTS/O20/Axial/gpv.in --out runs/o20-gpv
+python -B LISE-Axial/survey.py LISE-TESTS/survey/F18-multi.json runs/f18.json
+~~~
 
-查看 `runs/F18.json` 中的 `trials`、`best`、`efa` 和 `scan`。[输入卡](LISE-TESTS/survey/F18-multi.json)限定了参与比较的阻塞构型。比较能量前请逐项检查错误记录。最低能量只代表本次收敛候选中的最小值，无法保证找到全局基态。
+1. [²⁰O 快速卡](LISE-TESTS/O20/Axial/gpv.in) 使用小盒，先做静态自洽，再演化零、正、负三支配对扰动。检查 `runs/o20-gpv/summary.json` 和 `scf.csv`。参考静态能量约 −138.147129 MeV，中子平均配对隙约 1.44682 MeV。这是该输入卡的数值回归值。
+2. [¹⁸F 多分支卡](LISE-TESTS/survey/F18-multi.json) 分别试算中子和质子的两个准粒子序号。在 `runs/f18.json` 中检查 `trials` 的失败记录、`best`、`best_ranks`、`efa` 和 `scan`。本卡最低候选能量约 −115.775654 MeV。
+3. 运行完整 CPU 检查。独立发布包使用 `python check.py`，开发仓库使用 `make check-axial PYTHON=python3`。v0.1.0 的 31 项 CPU 测试均已通过。测试覆盖数值实现，不能替代网格、截断与时间步长收敛研究。
 
-## 更多计算
+## 功能与验证
 
-| 任务 | 入口 |
+🟢 已在所列算例验证　🟡 有限验证　🟠 实验功能　⬜ 尚未实现
+
+| 功能 | 状态 | 验证情况 |
+|---|---|---|
+| 二维 r–z 静态 HFB | 🟢 | ¹⁶O、²⁰O 自洽迭代、粒子数与残差检查 |
+| 轴对称约化 | 🟢 | ²⁰O 共同圆柱谱空间中，与显式保留方位角的计算一致 |
+| 独立径向和轴向网格 | 🟢 | 等距与非等距输入、基函数正交性和动能检查 |
+| SeaLL1 场及自旋轨道项 | 🟢 | 动能、体积、表面、库仑、配对、时间偶奇场的数值检查 |
+| 边界与正则化 | 🟡 | ²⁰O 硬壁、轴向周期和三种配对方案对照 |
+| 含时小振幅响应 | 🟢 | GPV 正负扰动与零扰动、时间步长回归 |
+| 轴对称外场 | 🟡 | 多极激发、高斯脉冲和表格插值，限保持轴对称的场 |
+| 单奇核阻塞与等填充 | 🟢 | ¹⁹O、²¹O、¹⁷F、¹⁹F 的指定 Ω 算例 |
+| 双奇核纯态与等填充 | 🟢 | ¹⁸F 中子和质子同时阻塞，CPU/GPU 候选能量对照 |
+| 多分支搜索、近简并跟踪 | 🟡 | 给定 Ω 和序号范围，按相邻点波函数重叠选态，未做简并子空间平行输运 |
+| 四极约束与形变曲线 | 🟡 | ¹⁶O、²⁰O、¹⁸F，偶偶核可求指定 Q20 的约束乘子 |
+| 最低能量包络 | 🟡 | ¹⁸F 三个候选，仅比较各分支共同覆盖的 Q20 区间 |
+| 轴向正碰与续算 | 🟡 | ¹⁶O+¹⁶O、²⁰O+²⁰O，含相对配对相位测试 |
+| 碎片识别 | 🟡 | 含连通性、质量稳定性与阈值敏感性检查，输出为候选 |
+| CUDA 常驻静态计算 | 🟢 | ¹⁶O、²⁰O、¹⁸F 六档网格与 CPU 交叉验证 |
+| GPU 形变扫描与双流并发 | 🟡 | ¹⁸F 细网格 18 点，三个零约束候选经 CPU 复核 |
+| 跨构型合并求谱 | 🟠 | 同维小块合并，等待与同步会影响性能 |
+| 旋转与涡旋 | 🟠 | 限定对称性下的研究原型 |
+| 非中心碰撞与指数推进 | 🟠 | 完整壳层及双中心对照。双中心基底的 Jy 守恒未通过 |
+| 三轴势能面、任意非轴对称外场、多 GPU 协同 | ⬜ | 当前二维入口不支持 |
+
+## 输入卡
+
+[²⁰O 静态卡](LISE-TESTS/O20/Axial/static.in) 的网格部分如下，长度单位为 fm。
+
+~~~text
+nr 12
+dr 0.75
+
+nz 24
+dz 0.75
+~~~
+
+`nr × dr` 是半径，`nz × dz` 是轴向全长。因此本卡直径和全长均为 18 fm。这里的格距用于定义谱空间，内部积分点数由积分规则确定。时间单位为 fm/c，能量单位为 MeV，角动量单位为 ℏ。
+
+| 参数 | 含义与限制 |
 |---|---|
-| 更细网格的静态计算 | [²⁰O 静态输入卡](LISE-TESTS/O20/Axial/static.in)和 [run.py](LISE-Axial/run.py) |
-| 阻塞、等填充与形变扫描 | [survey.py](LISE-Axial/survey.py) 和[扫描输入卡](LISE-TESTS/survey) |
-| 轴向正碰与碎片候选分析 | [impact.py](LISE-Axial/impact.py)、[fragments.py](LISE-Axial/fragments.py) 和[碰撞算例](LISE-TESTS/impact) |
+| `N`、`Z` | 中子数、质子数。奇核阻塞请使用 survey.py 的 JSON 卡 |
+| `boundary wall` | 径向外壁与 z 端面波函数为零。轴上取正则解 |
+| `boundary periodic` | 仅 z 向周期，要求偶数 nz。径向仍为硬壁，库仑按孤立体系处理 |
+| `regulator legacy` | 默认配对正则化，便于与历史基准比较 |
+| `regulator cylinder` | 圆柱动量域。run.py 中 dr 与 dz 不相等时使用此项 |
+| `regulator matched` | 自由配对响应匹配，要求 dr=dz、nz=2nr，详见[示例](LISE-TESTS/O20/Axial/matched.in) |
+| `steps`、`dt` | steps=0 只做静态。改变截断后应复核步长 |
+| `blocks`、`branches` | survey.py 中 0 为中子、1 为质子。整数 k 对应 Ω=k+½。branches 是每个 Ω 尝试的正能序号数量 |
+| `lambda_abs` | 扫描 E+λQ20，Q20=∫(2z²−r²)ρ d³x。比较不同构型时统一 Q20，不能只对齐 λ |
 
-径向外壁为硬壁，周期边界仅适用于轴向。默认正则化方案为 `legacy`。计算不同核素时，应分别核查盒尺寸、格距、正则化和时间步长的影响。
+静态精细网格运行示例：
 
-**适用范围**　CUDA 需要匹配的 CuPy、NVIDIA 驱动和 CUDA 库。GPU 批处理和非中心碰撞仍处于实验阶段。双中心基底未通过角动量 Jy 守恒检查，碎片识别也受阈值和边界影响。使用结果前请阅读[验证范围与已知限制](RELEASE.md)。
+~~~bash
+python -B LISE-Axial/run.py --input LISE-TESTS/O20/Axial/static.in --out runs/o20-static
+~~~
 
-## 来源与反馈
+## GPU 运行
 
-项目源自 [LISE-hpc 的 26992f0 提交](https://github.com/qia7767/LISE-hpc/commit/26992f0a5a8875198e8e07f2272ad6f0324d2be3)和 [LANL/LISE](https://github.com/lanl/LISE/tree/89dfb2ab8456179ad6b97fb6669571799b2bd4f4)。[三维 C/CUDA 求解器](https://github.com/qia7767/LISE-hpc)单独发布。版权声明和 BSD-3-Clause 条款见 [LICENSE](LICENSE)。本项目独立维护。
+需要可用的 NVIDIA 驱动、与 CUDA 环境匹配的 CuPy 及其运行库。先验证设备可见，再启动计算。以下命令按单卡、独立进程运行。
 
-[提交问题](https://github.com/qia7767/LISE-Axial/issues)时请附输入卡、软件版本、硬件型号和收敛日志，分享前请去除主机名和私人路径。
+~~~bash
+python -c "import cupy as cp; print(cp.cuda.runtime.getDeviceCount())"
+python -B LISE-Axial/survey.py LISE-TESTS/survey/F18-resident.json runs/f18-gpu.json resident
+python -B LISE-Axial/batch_curve.py gpu smoke
+~~~
+
+[常驻扫描卡](LISE-TESTS/survey/F18-resident.json) 使用 18 fm 盒、1.5 fm 格距。`smoke` 仅测试四个小网格任务。省略它会使用[细网格批量卡](LISE-TESTS/survey/F18-batch.json)，显存和耗时显著增加。测试 `merge` 前请换用独立工作目录，避免命中已有输出。
+
+### 资源参考
+
+下表为 RTX PRO 4000 上的单个静态零约束任务。CPU 为共享服务器单线程。计时包含初始化和自洽求解，进程显存按时采样，可能漏掉瞬时峰值。
+
+| 核 | nr dr nz dz | CPU RSS MiB | GPU 显存 MiB | GPU 秒 |
+|---|---|---:|---:|---:|
+| ¹⁶O | 12 0.75 24 0.75 | 1581 | 2306 | 466 |
+| ²⁰O | 12 0.75 24 0.75 | 1580 | 2342 | 577 |
+| ¹⁸F | 12 0.75 24 0.75 | 1580 | 2630 | 595 |
+
+**单任务显存不能直接套用于整批扫描。** 早期 ¹⁸F 双流细网格主批次的进程显存采样峰值约 22.2 GiB，含内存池缓存。先检查可用显存。小矩阵上 CPU 可能更快。
+
+## 已知限制
+
+- 轴对称适用于绕 z 轴不变的密度和外场。非中心碰撞、倾斜转轴和三轴形变不能简单删除一个空间维度。
+- 固定盒长再改变格距，并独立检查盒长、配对正则化、候选分支与时间步长。自洽残差小不代表物理量已经收敛。平均配对隙与最大局域配对隙应分别报告。
+- ¹⁸F 包络只表示已搜索构型中的最低候选。独立求解的点可能发生换态，用于跟踪特定态时需检查重叠与占据。
+- 完整壳层中的单核输入仍有截断误差。双核映射需复核质心、动量和内禀能量。N≤10 的 ¹⁶O 在 RK4、dt=0.2 fm/c 下出现过非有限值。幺正性本身不能保证能量及 Jy 的精度。
+- `run.py` 要求新的输出目录。`survey.py` 会写入指定文件，批量入口可跳过已有 JSON。改变输入卡、后端或代码后请使用新目录。公开日志前移除主机名、私有路径等信息。
+
+## 来源与引用
+
+本项目独立开发，源自 [LISE-HPC](https://github.com/qia7767/lise-hpc) 的 26992f0 基线和 [LANL/LISE](https://github.com/lanl/LISE/tree/89dfb2ab8456179ad6b97fb6669571799b2bd4f4)。上游版权、BSD-3-Clause 条款及免责声明见 [LICENSE](LICENSE)。本项目未获上游机构背书。
+
+发表数值结果时，请记录版本或提交号、完整输入卡、计算精度、软硬件环境及收敛判据，并引用实际使用的原始方法和软件。反馈问题时请附最小复现输入、预期结果和实际日志。
+
+[版本说明](RELEASE.md)

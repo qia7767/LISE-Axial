@@ -1,16 +1,18 @@
 # LISE-Axial
 
-**[下载 v0.1.0 正式版 ZIP](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip)** · [SHA-256 校验文件](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip.sha256) · [发布说明](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0) · Linux / Python / FP64
+**English** · [简体中文](README.zh-CN.md)
 
-LISE-Axial 用于轴对称原子核的 Hartree–Fock–Bogoliubov（HFB）静态计算及含时演化（TDHFB）。程序在柱坐标 r、z 上计算，利用绕 z 轴的对称性按角动量投影 Ω 分块，适用于氧同位素基态、小振幅响应、阻塞态和轴向形变研究。
+**[Download v0.1.0 ZIP](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip)** · [SHA-256](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip.sha256) · [Release notes](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0) · Linux / Python / FP64
 
-[快速开始](#快速开始) · [功能与验证](#功能与验证) · [输入卡](#输入卡) · [GPU 运行](#gpu-运行) · [已知限制](#已知限制) · [许可证](LICENSE)
+LISE-Axial solves the static and time-dependent Hartree–Fock–Bogoliubov (HFB and TDHFB) equations for axially symmetric nuclei. It works in cylindrical coordinates r and z and uses rotational symmetry about the z axis to group states by angular momentum projection Ω. Applications include oxygen isotope ground states, small-amplitude response, blocked states and axial deformation.
 
-> 建议先用 CPU 完成 ²⁰O 快速测试。非中心碰撞会破坏轴对称性，仓库中的相关原型额外引入方位角模式或三维壳层基底。不要将这些算例的物理结论、用时或内存占用直接套用到二维求解器。
+[Quick start](#quick-start) · [Features and validation](#features-and-validation) · [Input cards](#input-cards) · [GPU runs](#gpu-runs) · [Known limitations](#known-limitations) · [License](LICENSE)
 
-## 快速开始
+> Start with the ²⁰O CPU test. Off-axis collisions break axial symmetry, so the experimental collision models add azimuthal modes or a three-dimensional shell basis. Their physical results, timings and memory requirements do not transfer directly to the 2D solver.
 
-在项目根目录运行。CPU 路径只需要 Python 3、NumPy 和 SciPy。GPU 是可选依赖。
+## Quick start
+
+Run these commands from the project root. The CPU solver requires only Python 3, NumPy and SciPy. A GPU is optional.
 
 ~~~bash
 python3 -m venv .venv
@@ -22,40 +24,40 @@ python -B LISE-Axial/run.py --input LISE-TESTS/O20/Axial/gpv.in --out runs/o20-g
 python -B LISE-Axial/survey.py LISE-TESTS/survey/F18-multi.json runs/f18.json
 ~~~
 
-1. [²⁰O 快速卡](LISE-TESTS/O20/Axial/gpv.in) 使用小盒，先做静态自洽，再演化零、正、负三支配对扰动。检查 `runs/o20-gpv/summary.json` 和 `scf.csv`。参考静态能量约 −138.147129 MeV，中子平均配对隙约 1.44682 MeV。这是该输入卡的数值回归值。
-2. [¹⁸F 多分支卡](LISE-TESTS/survey/F18-multi.json) 分别试算中子和质子的两个准粒子序号。在 `runs/f18.json` 中检查 `trials` 的失败记录、`best`、`best_ranks`、`efa` 和 `scan`。本卡最低候选能量约 −115.775654 MeV。
-3. 运行完整 CPU 检查。独立发布包使用 `python check.py`，开发仓库使用 `make check-axial PYTHON=python3`。v0.1.0 的 31 项 CPU 测试均已通过。测试覆盖数值实现，不能替代网格、截断与时间步长收敛研究。
+1. The [²⁰O quick test](LISE-TESTS/O20/Axial/gpv.in) solves for a self-consistent static state in a small box, then evolves three trajectories with zero, positive and negative pairing kicks. Check `runs/o20-gpv/summary.json` and `scf.csv`. The regression values for this card are approximately −138.147129 MeV for the static energy and 1.44682 MeV for the average neutron pairing gap.
+2. The [¹⁸F multibranch survey](LISE-TESTS/survey/F18-multi.json) tries two quasiparticle indices each for neutrons and protons. In `runs/f18.json`, check `trials` for failures and review `best`, `best_ranks`, `efa` and `scan`. The lowest candidate energy for this card is approximately −115.775654 MeV.
+3. Run `python check.py` in this standalone distribution. The full development tree also supports `make check-axial PYTHON=python3`. All 31 CPU tests passed for v0.1.0. These tests check the numerical implementation. Assess convergence separately with respect to grid spacing, cutoff and time step.
 
-## 功能与验证
+## Features and validation
 
-🟢 已在所列算例验证　🟡 有限验证　🟠 实验功能　⬜ 尚未实现
+🟢 Verified for the listed cases · 🟡 Limited validation · 🟠 Experimental · ⬜ Not implemented
 
-| 功能 | 状态 | 验证情况 |
+| Feature | Status | Validation scope |
 |---|---|---|
-| 二维 r–z 静态 HFB | 🟢 | ¹⁶O、²⁰O 自洽迭代、粒子数与残差检查 |
-| 轴对称约化 | 🟢 | ²⁰O 共同圆柱谱空间中，与显式保留方位角的计算一致 |
-| 独立径向和轴向网格 | 🟢 | 等距与非等距输入、基函数正交性和动能检查 |
-| SeaLL1 场及自旋轨道项 | 🟢 | 动能、体积、表面、库仑、配对、时间偶奇场的数值检查 |
-| 边界与正则化 | 🟡 | ²⁰O 硬壁、轴向周期和三种配对方案对照 |
-| 含时小振幅响应 | 🟢 | GPV 正负扰动与零扰动、时间步长回归 |
-| 轴对称外场 | 🟡 | 多极激发、高斯脉冲和表格插值，限保持轴对称的场 |
-| 单奇核阻塞与等填充 | 🟢 | ¹⁹O、²¹O、¹⁷F、¹⁹F 的指定 Ω 算例 |
-| 双奇核纯态与等填充 | 🟢 | ¹⁸F 中子和质子同时阻塞，CPU/GPU 候选能量对照 |
-| 多分支搜索、近简并跟踪 | 🟡 | 给定 Ω 和序号范围，按相邻点波函数重叠选态，未做简并子空间平行输运 |
-| 四极约束与形变曲线 | 🟡 | ¹⁶O、²⁰O、¹⁸F，偶偶核可求指定 Q20 的约束乘子 |
-| 最低能量包络 | 🟡 | ¹⁸F 三个候选，仅比较各分支共同覆盖的 Q20 区间 |
-| 轴向正碰与续算 | 🟡 | ¹⁶O+¹⁶O、²⁰O+²⁰O，含相对配对相位测试 |
-| 碎片识别 | 🟡 | 含连通性、质量稳定性与阈值敏感性检查，输出为候选 |
-| CUDA 常驻静态计算 | 🟢 | ¹⁶O、²⁰O、¹⁸F 六档网格与 CPU 交叉验证 |
-| GPU 形变扫描与双流并发 | 🟡 | ¹⁸F 细网格 18 点，三个零约束候选经 CPU 复核 |
-| 跨构型合并求谱 | 🟠 | 同维小块合并，等待与同步会影响性能 |
-| 旋转与涡旋 | 🟠 | 限定对称性下的研究原型 |
-| 非中心碰撞与指数推进 | 🟠 | 完整壳层及双中心对照。双中心基底的 Jy 守恒未通过 |
-| 三轴势能面、任意非轴对称外场、多 GPU 协同 | ⬜ | 当前二维入口不支持 |
+| Static HFB in 2D r–z coordinates | 🟢 | Self-consistent iterations, particle numbers and residuals for ¹⁶O and ²⁰O |
+| Axial symmetry reduction | 🟢 | For ²⁰O, results agreed with an explicit azimuthal calculation in the same cylindrical spectral space |
+| Independent radial and axial grids | 🟢 | Equal and unequal spacings, basis orthogonality and kinetic energy |
+| SeaLL1 fields and spin–orbit terms | 🟢 | Numerical checks of kinetic, volume, surface, Coulomb and pairing terms and time-even and time-odd fields |
+| Boundaries and regularization | 🟡 | Hard walls, axial periodicity and three pairing schemes compared for ²⁰O |
+| Time-dependent small-amplitude response | 🟢 | Positive, negative and zero kicks for giant pairing vibrations (GPV), plus time-step regression tests |
+| Axially symmetric external fields | 🟡 | Multipole excitations, Gaussian pulses and tabulated fields with interpolation, all preserving axial symmetry |
+| Blocking and equal filling in odd-mass nuclei | 🟢 | Selected Ω values for ¹⁹O, ²¹O, ¹⁷F and ¹⁹F |
+| Pure states and equal filling in odd–odd nuclei | 🟢 | Simultaneous neutron and proton blocking in ¹⁸F, with CPU and GPU candidate energies compared |
+| Multibranch search and tracking near degeneracies | 🟡 | Selects states by overlap between neighboring points within specified Ω and index ranges. No parallel transport within degenerate subspaces |
+| Quadrupole constraints and deformation curves | 🟡 | ¹⁶O, ²⁰O and ¹⁸F. For even–even nuclei, the solver can find the multiplier for a target Q20 |
+| Lower energy envelope | 🟡 | Three ¹⁸F candidates compared only over the Q20 range shared by all branches |
+| Head-on collisions and restarts | 🟡 | ¹⁶O+¹⁶O and ²⁰O+²⁰O, including relative pairing phase tests |
+| Fragment identification | 🟡 | Connectivity, mass stability and threshold sensitivity checks yield fragment candidates |
+| GPU-resident static calculations with CUDA | 🟢 | CPU comparisons across six grid configurations for ¹⁶O, ²⁰O and ¹⁸F |
+| GPU deformation scans and two concurrent streams | 🟡 | 18 fine-grid points for ¹⁸F, with three unconstrained candidates checked on the CPU |
+| Batched eigensolves across configurations | 🟠 | Groups small blocks of equal dimension. Waiting and synchronization affect performance |
+| Rotation and vortices | 🟠 | Research prototypes under restricted symmetries |
+| Off-axis collisions and exponential propagation | 🟠 | Full-shell and two-center calculations compared. The two-center basis failed the Jy conservation check |
+| Triaxial potential energy surfaces, arbitrary nonaxial fields and coordinated multi-GPU runs | ⬜ | Unsupported by the current 2D solver |
 
-## 输入卡
+## Input cards
 
-[²⁰O 静态卡](LISE-TESTS/O20/Axial/static.in) 的网格部分如下，长度单位为 fm。
+The [²⁰O static input](LISE-TESTS/O20/Axial/static.in) defines the grid as follows. Lengths are in fm.
 
 ~~~text
 nr 12
@@ -65,29 +67,29 @@ nz 24
 dz 0.75
 ~~~
 
-`nr × dr` 是半径，`nz × dz` 是轴向全长。因此本卡直径和全长均为 18 fm。这里的格距用于定义谱空间，内部积分点数由积分规则确定。时间单位为 fm/c，能量单位为 MeV，角动量单位为 ℏ。
+The radius is `nr × dr` and the full axial length is `nz × dz`. For this card, the diameter and axial length are both 18 fm. Grid spacing defines the spectral space. The quadrature rule determines the number of integration points. Units are fm/c for time, MeV for energy and ℏ for angular momentum.
 
-| 参数 | 含义与限制 |
+| Parameter | Meaning and constraints |
 |---|---|
-| `N`、`Z` | 中子数、质子数。奇核阻塞请使用 survey.py 的 JSON 卡 |
-| `boundary wall` | 径向外壁与 z 端面波函数为零。轴上取正则解 |
-| `boundary periodic` | 仅 z 向周期，要求偶数 nz。径向仍为硬壁，库仑按孤立体系处理 |
-| `regulator legacy` | 默认配对正则化，便于与历史基准比较 |
-| `regulator cylinder` | 圆柱动量域。run.py 中 dr 与 dz 不相等时使用此项 |
-| `regulator matched` | 自由配对响应匹配，要求 dr=dz、nz=2nr，详见[示例](LISE-TESTS/O20/Axial/matched.in) |
-| `steps`、`dt` | steps=0 只做静态。改变截断后应复核步长 |
-| `blocks`、`branches` | survey.py 中 0 为中子、1 为质子。整数 k 对应 Ω=k+½。branches 是每个 Ω 尝试的正能序号数量 |
-| `lambda_abs` | 扫描 E+λQ20，Q20=∫(2z²−r²)ρ d³x。比较不同构型时统一 Q20，不能只对齐 λ |
+| `N`, `Z` | Neutron and proton numbers. For blocking in odd nuclei, use a JSON card with `survey.py` |
+| `boundary wall` | Wave functions vanish at the outer radial wall and both axial ends. Solutions are regular on the axis |
+| `boundary periodic` | Periodic only along z. Requires even `nz`. The radial wall remains hard and the Coulomb calculation assumes an isolated system |
+| `regulator legacy` | Default pairing regularization for comparison with historical benchmarks |
+| `regulator cylinder` | Cylindrical momentum domain. Required by `run.py` when `dr` and `dz` differ |
+| `regulator matched` | Matches the free pairing response. Requires dr=dz and nz=2nr. See the [example](LISE-TESTS/O20/Axial/matched.in) |
+| `steps`, `dt` | Use `steps=0` for a static calculation. Recheck the time step after changing the cutoff |
+| `blocks`, `branches` | In `survey.py`, 0 denotes neutrons and 1 denotes protons. Integer k corresponds to Ω=k+½. `branches` counts the positive-energy indices tried for each Ω |
+| `lambda_abs` | Scans E+λQ20, where Q20=∫(2z²−r²)ρ d³x. Compare configurations at the same Q20. Matching λ alone is insufficient |
 
-静态精细网格运行示例：
+Run the fine-grid static example with the following command.
 
 ~~~bash
 python -B LISE-Axial/run.py --input LISE-TESTS/O20/Axial/static.in --out runs/o20-static
 ~~~
 
-## GPU 运行
+## GPU runs
 
-需要可用的 NVIDIA 驱动、与 CUDA 环境匹配的 CuPy 及其运行库。先验证设备可见，再启动计算。以下命令按单卡、独立进程运行。
+Install an NVIDIA driver, CuPy compatible with your CUDA environment and the required runtime libraries. Check that the device is visible before running each calculation in a separate process on one GPU.
 
 ~~~bash
 python -c "import cupy as cp; print(cp.cuda.runtime.getDeviceCount())"
@@ -95,32 +97,32 @@ python -B LISE-Axial/survey.py LISE-TESTS/survey/F18-resident.json runs/f18-gpu.
 python -B LISE-Axial/batch_curve.py gpu smoke
 ~~~
 
-[常驻扫描卡](LISE-TESTS/survey/F18-resident.json) 使用 18 fm 盒、1.5 fm 格距。`smoke` 仅测试四个小网格任务。省略它会使用[细网格批量卡](LISE-TESTS/survey/F18-batch.json)，显存和耗时显著增加。测试 `merge` 前请换用独立工作目录，避免命中已有输出。
+The [GPU-resident survey](LISE-TESTS/survey/F18-resident.json) uses an 18 fm box and 1.5 fm spacing. The `smoke` option runs only four small-grid tasks. Omitting it selects the [fine-grid batch](LISE-TESTS/survey/F18-batch.json), which takes substantially more GPU memory and time. Use a fresh working directory when testing `merge` so existing output cannot cause tasks to be skipped.
 
-### 资源参考
+### Resource usage
 
-下表为 RTX PRO 4000 上的单个静态零约束任务。CPU 为共享服务器单线程。计时包含初始化和自洽求解，进程显存按时采样，可能漏掉瞬时峰值。
+Each row describes one unconstrained static calculation. The GPU was an RTX PRO 4000. CPU runs used one thread on a shared server. Timings include initialization and the self-consistent solve. Periodic sampling of GPU memory per process can miss brief peaks.
 
-| 核 | nr dr nz dz | CPU RSS MiB | GPU 显存 MiB | GPU 秒 |
+| Nucleus | nr dr nz dz | CPU RSS (MiB) | GPU memory (MiB) | GPU time (s) |
 |---|---|---:|---:|---:|
 | ¹⁶O | 12 0.75 24 0.75 | 1581 | 2306 | 466 |
 | ²⁰O | 12 0.75 24 0.75 | 1580 | 2342 | 577 |
 | ¹⁸F | 12 0.75 24 0.75 | 1580 | 2630 | 595 |
 
-**单任务显存不能直接套用于整批扫描。** 早期 ¹⁸F 双流细网格主批次的进程显存采样峰值约 22.2 GiB，含内存池缓存。先检查可用显存。小矩阵上 CPU 可能更快。
+**Check available GPU memory before launching a full scan.** An earlier two-stream ¹⁸F fine-grid batch reached a sampled peak of about 22.2 GiB per process, including cached memory pool allocations. Single-task measurements cannot predict the full batch requirement. CPUs may be faster for small matrices.
 
-## 已知限制
+## Known limitations
 
-- 轴对称适用于绕 z 轴不变的密度和外场。非中心碰撞、倾斜转轴和三轴形变不能简单删除一个空间维度。
-- 固定盒长再改变格距，并独立检查盒长、配对正则化、候选分支与时间步长。自洽残差小不代表物理量已经收敛。平均配对隙与最大局域配对隙应分别报告。
-- ¹⁸F 包络只表示已搜索构型中的最低候选。独立求解的点可能发生换态，用于跟踪特定态时需检查重叠与占据。
-- 完整壳层中的单核输入仍有截断误差。双核映射需复核质心、动量和内禀能量。N≤10 的 ¹⁶O 在 RK4、dt=0.2 fm/c 下出现过非有限值。幺正性本身不能保证能量及 Jy 的精度。
-- `run.py` 要求新的输出目录。`survey.py` 会写入指定文件，批量入口可跳过已有 JSON。改变输入卡、后端或代码后请使用新目录。公开日志前移除主机名、私有路径等信息。
+- Axial symmetry requires densities and external fields to remain invariant under rotation about z. Off-axis collisions, tilted rotation axes and triaxial shapes require additional spatial degrees of freedom.
+- Vary grid spacing at fixed box size. Test box size, pairing regularization, candidate branches and time step independently. A small self-consistency residual does not establish convergence of physical observables. Report the average pairing gap and maximum local gap separately.
+- The ¹⁸F envelope includes only the lowest candidates among the configurations searched. Independent solutions may switch states. Check overlaps and occupations when following a particular state.
+- Single-nucleus inputs in the full-shell basis still carry truncation errors. Recheck the center of mass, momentum and intrinsic energy after mapping two nuclei. A ¹⁶O calculation with N≤10, RK4 and dt=0.2 fm/c produced nonfinite values. Unitarity alone cannot guarantee accurate energy or Jy.
+- `run.py` requires a new output directory. `survey.py` writes to the specified file, and batch scripts may skip existing JSON results. Use a fresh directory after changing the input, backend or code. Remove hostnames and private paths before sharing logs.
 
-## 来源与引用
+## Origins and citation
 
-本项目独立开发，源自 [LISE-HPC](https://github.com/qia7767/lise-hpc) 的 26992f0 基线和 [LANL/LISE](https://github.com/lanl/LISE/tree/89dfb2ab8456179ad6b97fb6669571799b2bd4f4)。上游版权、BSD-3-Clause 条款及免责声明见 [LICENSE](LICENSE)。本项目未获上游机构背书。
+LISE-Axial is an independent project derived from [LISE-hpc](https://github.com/qia7767/lise-hpc) at commit `26992f0` and [LANL/LISE](https://github.com/lanl/LISE/tree/89dfb2ab8456179ad6b97fb6669571799b2bd4f4). See [LICENSE](LICENSE) for upstream copyright notices, BSD-3-Clause terms and disclaimers. The upstream institutions do not endorse this project.
 
-发表数值结果时，请记录版本或提交号、完整输入卡、计算精度、软硬件环境及收敛判据，并引用实际使用的原始方法和软件。反馈问题时请附最小复现输入、预期结果和实际日志。
+When publishing results, record the version or commit, full input card, numerical precision, hardware, software environment and convergence criteria. Cite the original methods and software used. For bug reports, include a minimal input, expected results and actual logs.
 
-[版本说明](RELEASE.md)
+[Release notes](RELEASE.md)
