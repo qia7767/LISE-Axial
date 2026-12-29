@@ -1,30 +1,65 @@
-# LISE-Axial v0.1.0-alpha.1
+# LISE-Axial
 
-Independent research preview derived from [LISE-HPC](https://github.com/qia7767/lise-hpc) (base 26992f0) and [LANL/LISE](https://github.com/lanl/LISE/tree/89dfb2ab8456179ad6b97fb6669571799b2bd4f4). See LICENSE for copyright and BSD-3-Clause terms. No upstream endorsement is implied.
+**[Download v0.1.0 ZIP](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip)** · [SHA-256](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip.sha256) · [Release notes](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0) · [简体中文](README.zh-CN.md)
 
-## Quick start · 二维快速验证
+LISE-Axial is a Python solver for axially symmetric nuclear Hartree–Fock–Bogoliubov (HFB) calculations in cylindrical coordinates. Start with the ²⁰O example to compute a static state and follow its response to a neutron pairing kick. The CPU examples use NumPy and SciPy and require no GPU or C/CUDA build.
 
-Linux CPU, Python 3, NumPy and SciPy. Use an isolated environment. Run from the extracted project root. Output directories must be new.
+The ZIP includes the solver, input cards, tests and selected reference data. Extract it and open a terminal in the directory containing `check.py`. Git users can clone the same version with `git clone --branch v0.1.0 https://github.com/qia7767/LISE-Axial.git`.
 
-~~~bash
+## Install and check
+
+Linux CPU with double precision is the primary target. Use Python 3 in an isolated environment. The following commands run all 31 CPU tests. Each group should finish with `OK`.
+
+```bash
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 python check.py
+```
+
+## Run the examples
+
+### 1. Oxygen-20 pairing response
+
+```bash
 python LISE-Axial/run.py --input LISE-TESTS/O20/Axial/gpv.in --out runs/o20
+```
+
+The [quick input](LISE-TESTS/O20/Axial/gpv.in) uses a 4 × 8 grid with 1.25 fm spacing, a 5 fm radius and a 10 fm axial length. It runs eight steps each for positive, negative and zero kicks. Choose a fresh output directory for every run and start a separate process for each input card.
+
+| File in `runs/o20/` | What to check |
+|---|---|
+| `summary.json` | Grid, backend, iterations, final residual and energy |
+| `scf.csv` | Energy, particle numbers and field residual at each self-consistency iteration |
+| `density.csv` and `static.npz` | Spatial densities and saved static state |
+| `plus.dat`, `minus.dat`, `zero.dat` | Time, particle numbers, pairing observables, FX, FY and energy |
+
+On the release CPU check, the static solver took 33 iterations and reached a field residual of about 6.37 × 10⁻⁸. Results can vary with the numerical libraries. This small case checks the workflow. A physical spectrum requires longer evolution and convergence studies.
+
+### 2. Fluorine-18 configuration survey
+
+```bash
+mkdir -p runs
 python LISE-Axial/survey.py LISE-TESTS/survey/F18-multi.json runs/F18.json
-~~~
+```
 
-The first run produces summary.json and time traces. The second ranks converged candidates in the supplied signed Ω list. A successful solve is not evidence of basis convergence. Use a separate process per input card. CUDA support requires a compatible CuPy installation, NVIDIA driver and CUDA libraries. CPU tests need no GPU.
+Inspect `trials`, `best`, `efa` and `scan` in `runs/F18.json`. The [input card](LISE-TESTS/survey/F18-multi.json) restricts the search to selected blocked configurations. Check individual errors before comparing energies. The best converged candidate can only be ranked within this set.
 
-## 发布范围
+## Further calculations
 
-- 主入口 run.py 求解柱坐标轴对称 HFB 和小振幅含时响应。nr dr nz dz 定义径向点数、径向格距、轴向点数及轴向格距。半径 nr×dr，全长 nz×dz。径向外壁为硬壁，周期选项仅适用于轴向。默认 legacy 正则化。
-- 快速卡 gpv.in 用于回归。static.in 是 ²⁰O 较细网格静态卡，计算成本较高。完整格距扫描与长时计算不属于默认测试。
-- survey.py 的阻塞、等填充、近简并投影及轴对称四极扫描为研究功能。F18-multi.json 按给定分支试算，不能保证全局基态。impact.py 和 fragments.py 提供正碰与碎片候选分析。
-- GPU 常驻计算、跨构型批处理和新积分器均为实验功能，显存受并发和内存池影响。不要将小算例计时外推为加速比。
-- 非中心碰撞需要额外方位模式或三维完整壳层。dual.py 的双中心基底未通过 Jy 守恒。完整壳层仍有初态误差和步长限制。这些轨迹不能作为已收敛的物理截面预测。
-- 不包含原三维 C/CUDA 工程和服务器环境。validation 中只带回归所需记录及双核示例源态。已知限制见 [RELEASE.md](RELEASE.md)。
+| Task | Starting point |
+|---|---|
+| Finer static grid | [²⁰O static card](LISE-TESTS/O20/Axial/static.in) and [run.py](LISE-Axial/run.py) |
+| Blocking, equal filling and deformation scans | [survey.py](LISE-Axial/survey.py) and [survey cards](LISE-TESTS/survey) |
+| Head-on collisions and fragment candidates | [impact.py](LISE-Axial/impact.py), [fragments.py](LISE-Axial/fragments.py) and [examples](LISE-TESTS/impact) |
 
-Report problems with the input card, Python/NumPy/SciPy versions, CPU/GPU model and convergence log. Remove private paths before sharing logs.
+The radial wall is fixed. Periodic boundaries apply only along the symmetry axis. The default regulator is `legacy`. Check box size, grid spacing, regularization and time step for each system.
+
+**Research limits.** CUDA requires compatible CuPy, NVIDIA drivers and CUDA libraries. GPU batching and off-axis dynamics remain experimental. The two-center basis failed the angular momentum (Jy) conservation check. Fragment identification depends on thresholds and boundaries. See [validation limits](RELEASE.md) before interpreting results.
+
+## Origin and support
+
+Derived from [LISE-hpc at 26992f0](https://github.com/qia7767/LISE-hpc/commit/26992f0a5a8875198e8e07f2272ad6f0324d2be3) and [LANL/LISE](https://github.com/lanl/LISE/tree/89dfb2ab8456179ad6b97fb6669571799b2bd4f4). The [3D C/CUDA solver](https://github.com/qia7767/LISE-hpc) is distributed separately. See [LICENSE](LICENSE) for BSD-3-Clause terms and notices. No upstream endorsement is implied.
+
+[Report an issue](https://github.com/qia7767/LISE-Axial/issues) with your input card, software versions, hardware and convergence log. Remove hostnames and private paths before sharing.

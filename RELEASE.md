@@ -1,6 +1,10 @@
-# LISE-Axial 0.1.0-alpha.1 发布评估
+# LISE-Axial v0.1.0
 
-建议作为独立研究预发布版，主验证平台为 Linux CPU、FP64。核心目标是复现实验与比较算法。此版本没有稳定 API、跨系统兼容或普适物理精度承诺。
+The first regular release retains the solver, test suite and reference data from v0.1.0-alpha.1. It adds bilingual setup instructions and worked examples. The primary target is Linux CPU with FP64. The API may change. GPU acceleration, off-axis dynamics and new integrators remain experimental.
+
+## 验证范围与已知限制
+
+本次正式版沿用预览版的求解器、测试和参考数据，更新了中英文使用说明。主要验证平台为 Linux CPU、FP64。版本号不代表 API 已稳定或所有体系均已达到物理收敛。
 
 |功能|证据和边界|
 |---|---|
@@ -11,4 +15,4 @@
 |旋转、涡旋、非中心碰撞|研究原型。双中心 Jy 失败，完整壳层 N≤7 在两例 240 fm/c 中数值守恒，N≤10 在 0.2 fm/c 出现过非有限值。|
 |配对和形变结论|²⁰O 壳层配对隙尚未收敛。¹⁸F 包络仅在三个候选共同覆盖区间比较。|
 
-本包仅分发 Python 研究代码和选定数据。上游许可及来源随包保留。发布前应由维护者确认新增代码、数据的署名和公开授权。建议单独使用 LISE-Axial 仓库和预发布标签 v0.1.0-alpha.1。
+本包分发 Python 研究代码和选定数据。上游版权及许可见 [LICENSE](LICENSE)。返回 [English](README.md) · [简体中文](README.zh-CN.md)。
