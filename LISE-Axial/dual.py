@@ -155,6 +155,10 @@ def run(A,N,q,dev,steps):
             if dev=="gpu":mem=max(mem,usage(os.getpid()))
             e,rho,_=a.fields(x)
             checks.append([i,float(e),float(abs(x@x-x).max()),*(rho@a.w).tolist()])
+            if not np.isfinite(checks[-1]).all() or not np.isfinite(js[-1]):
+                raise FloatingPointError(f"nonfinite at step {i}")
+            if i%100==0:
+                print(i,js[-1],checks[-1],time.perf_counter()-start,flush=True)
     r.update(method=method,dt=dt,jy=js,checks=checks,drift=max(abs(np.array(js)-js[0])),seconds=time.perf_counter()-start,
              prep=prep,rss=peak_rss_mib(),gpu=mem,A=A,N=N,q=q,dev=dev,steps=steps)
     return r

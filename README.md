@@ -2,11 +2,11 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**[Download v0.1.0 ZIP](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip)** · [SHA-256](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip.sha256) · [Release notes](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0) · Linux / Python / FP64
+**[Download preview v0.1.0-alpha.2 ZIP](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0-alpha.2/LISE-Axial-0.1.0-alpha.2.zip)** · [SHA-256](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0-alpha.2/LISE-Axial-0.1.0-alpha.2.zip.sha256) · [Release notes](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0-alpha.2) · [Stable v0.1.0](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0) · Linux / Python / FP64
 
 LISE-Axial solves the static and time-dependent Hartree–Fock–Bogoliubov (HFB and TDHFB) equations for axially symmetric nuclei. It works in cylindrical coordinates r and z and uses rotational symmetry about the z axis to group states by angular momentum projection Ω. Applications include oxygen isotope ground states, small-amplitude response, blocked states and axial deformation.
 
-[Quick start](#quick-start) · [Features and validation](#features-and-validation) · [Input cards](#input-cards) · [GPU runs](#gpu-runs) · [Known limitations](#known-limitations) · [License](LICENSE)
+[Quick start](#quick-start) · [Features and validation](#features-and-validation) · [Input cards](#input-cards) · [GPU runs](#gpu-runs) · [Unitary propagation](#unitary-propagation) · [Known limitations](#known-limitations) · [License](LICENSE)
 
 > Start with the ²⁰O CPU test. Off-axis collisions break axial symmetry, so the experimental collision models add azimuthal modes or a three-dimensional shell basis. Their physical results, timings and memory requirements do not transfer directly to the 2D solver.
 
@@ -26,7 +26,7 @@ python -B LISE-Axial/survey.py LISE-TESTS/survey/F18-multi.json runs/f18.json
 
 1. The [²⁰O quick test](LISE-TESTS/O20/Axial/gpv.in) solves for a self-consistent static state in a small box, then evolves three trajectories with zero, positive and negative pairing kicks. Check `runs/o20-gpv/summary.json` and `scf.csv`. The regression values for this card are approximately −138.147129 MeV for the static energy and 1.44682 MeV for the average neutron pairing gap.
 2. The [¹⁸F multibranch survey](LISE-TESTS/survey/F18-multi.json) tries two quasiparticle indices each for neutrons and protons. In `runs/f18.json`, check `trials` for failures and review `best`, `best_ranks`, `efa` and `scan`. The lowest candidate energy for this card is approximately −115.775654 MeV.
-3. Run `python check.py` in this standalone distribution. The full development tree also supports `make check-axial PYTHON=python3`. All 31 CPU tests passed for v0.1.0. These tests check the numerical implementation. Assess convergence separately with respect to grid spacing, cutoff and time step.
+3. Run `python check.py` in this standalone distribution. The full development tree also supports `make check-axial PYTHON=python3`. All 31 CPU tests passed on the extracted v0.1.0-alpha.2 package. These tests check the numerical implementation. Assess convergence separately with respect to grid spacing, cutoff and time step.
 
 ## Features and validation
 
@@ -110,6 +110,31 @@ Each row describes one unconstrained static calculation. The GPU was an RTX PRO 
 | ¹⁸F | 12 0.75 24 0.75 | 1580 | 2630 | 595 |
 
 **Check available GPU memory before launching a full scan.** An earlier two-stream ¹⁸F fine-grid batch reached a sampled peak of about 22.2 GiB per process, including cached memory pool allocations. Single-task measurements cannot predict the full batch requirement. CPUs may be faster for small matrices.
+
+### Fine-grid batch performance for ¹⁸F
+
+The batch uses `12 0.75 24 0.75` for nr, dr, nz and dz. It includes three unconstrained candidates and one constrained point. The CPU run used three workers. Both GPU modes ran separately on the same RTX PRO 4000.
+
+| Backend | Batch time (s) | Host RSS (MiB) | GPU memory (MiB) | Max energy difference vs. CPU (MeV) |
+|---|---:|---:|---:|---:|
+| CPU | 6542 | 3322 | — | — |
+| GPU, two streams | 1765 | 1377 | 6654 | 1.31×10⁻¹² |
+| GPU, merged across configurations | 1784 | 1378 | 7006 | 1.31×10⁻¹² |
+
+Two streams are the default. The merged run found only two opportunities to combine requests. These four tasks do not capture the peak memory of the full 18-point scan. Run `python -B LISE-Axial/batch_curve.py gpu bench` to reproduce the batch. Append `merge` to test merging in a fresh working directory.
+
+## Unitary propagation
+
+The full oscillator basis included shells through N=10. Each trajectory ran for 1,200 steps of 0.2 fm/c without a Jy constraint. The table reports maximum absolute deviations from the initial state. Jy was recorded every step and other quantities every ten steps.
+
+| System | Max ΔJy (ℏ) | Max ΔE (keV) | Max particle number deviation | Max idempotency error |
+|---|---:|---:|---:|---:|
+| ¹⁶O+¹⁶O | 3.83×10⁻⁵ | 0.553 | 3.50×10⁻¹² | 1.28×10⁻¹² |
+| ²⁰O+²⁰O | 4.15×10⁻⁵ | 0.798 | 1.65×10⁻⁵ | 1.46×10⁻¹² |
+
+![Unconstrained oxygen collision trajectories over 240 fm/c](validation/long240/stability.png)
+
+[Parameters, trajectories and benchmark records](validation/long240/README.md). Set `DUAL_METHOD=unitary` to select the exponential midpoint method. Preserving the idempotency of the generalized density does not guarantee exact conservation of particle number, energy or Jy. These stability tests leave time-step convergence for long trajectories open.
 
 ## Known limitations
 

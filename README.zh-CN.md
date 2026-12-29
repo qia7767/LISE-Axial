@@ -2,11 +2,11 @@
 
 [English](README.md) · **简体中文**
 
-**[下载 v0.1.0 正式版 ZIP](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip)** · [SHA-256 校验文件](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0/LISE-Axial-0.1.0.zip.sha256) · [发布说明](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0) · Linux / Python / FP64
+**[下载预览版 v0.1.0-alpha.2 ZIP](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0-alpha.2/LISE-Axial-0.1.0-alpha.2.zip)** · [SHA-256](https://github.com/qia7767/LISE-Axial/releases/download/v0.1.0-alpha.2/LISE-Axial-0.1.0-alpha.2.zip.sha256) · [发布说明](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0-alpha.2) · [正式版 v0.1.0](https://github.com/qia7767/LISE-Axial/releases/tag/v0.1.0) · Linux / Python / FP64
 
 LISE-Axial 用于轴对称原子核的 Hartree–Fock–Bogoliubov（HFB）静态计算及含时演化（TDHFB）。程序在柱坐标 r、z 上计算，利用绕 z 轴的对称性按角动量投影 Ω 分块，适用于氧同位素基态、小振幅响应、阻塞态和轴向形变研究。
 
-[快速开始](#快速开始) · [功能与验证](#功能与验证) · [输入卡](#输入卡) · [GPU 运行](#gpu-运行) · [已知限制](#已知限制) · [许可证](LICENSE)
+[快速开始](#快速开始) · [功能与验证](#功能与验证) · [输入卡](#输入卡) · [GPU 运行](#gpu-运行) · [幺正推进验证](#幺正推进验证) · [已知限制](#已知限制) · [许可证](LICENSE)
 
 > 建议先用 CPU 完成 ²⁰O 快速测试。非中心碰撞会破坏轴对称性，仓库中的相关原型额外引入方位角模式或三维壳层基底。不要将这些算例的物理结论、用时或内存占用直接套用到二维求解器。
 
@@ -26,7 +26,7 @@ python -B LISE-Axial/survey.py LISE-TESTS/survey/F18-multi.json runs/f18.json
 
 1. [²⁰O 快速卡](LISE-TESTS/O20/Axial/gpv.in) 使用小盒，先做静态自洽，再演化零、正、负三支配对扰动。检查 `runs/o20-gpv/summary.json` 和 `scf.csv`。参考静态能量约 −138.147129 MeV，中子平均配对隙约 1.44682 MeV。这是该输入卡的数值回归值。
 2. [¹⁸F 多分支卡](LISE-TESTS/survey/F18-multi.json) 分别试算中子和质子的两个准粒子序号。在 `runs/f18.json` 中检查 `trials` 的失败记录、`best`、`best_ranks`、`efa` 和 `scan`。本卡最低候选能量约 −115.775654 MeV。
-3. 运行完整 CPU 检查。独立发布包使用 `python check.py`，开发仓库使用 `make check-axial PYTHON=python3`。v0.1.0 的 31 项 CPU 测试均已通过。测试覆盖数值实现，不能替代网格、截断与时间步长收敛研究。
+3. 运行完整 CPU 检查。独立发布包使用 `python check.py`，开发仓库使用 `make check-axial PYTHON=python3`。预发布包已在独立解压目录通过 31 项测试。测试覆盖数值实现，不能替代网格、截断与时间步长收敛研究。
 
 ## 功能与验证
 
@@ -110,6 +110,31 @@ python -B LISE-Axial/batch_curve.py gpu smoke
 | ¹⁸F | 12 0.75 24 0.75 | 1580 | 2630 | 595 |
 
 **单任务显存不能直接套用于整批扫描。** 早期 ¹⁸F 双流细网格主批次的进程显存采样峰值约 22.2 GiB，含内存池缓存。先检查可用显存。小矩阵上 CPU 可能更快。
+
+### ¹⁸F 细网格批量性能
+
+固定 `12 0.75 24 0.75`，三个零约束候选和一个非零约束点，共四个任务。CPU 用三个工作线程，GPU 两种模式在同一张 RTX PRO 4000 上依次独立运行。
+
+| 后端 | 整批秒数 | 主机 RSS MiB | 显存 MiB | 最大 CPU 能差 MeV |
+|---|---:|---:|---:|---:|
+| CPU | 6542 | 3322 | — | — |
+| GPU 普通双流 | 1765 | 1377 | 6654 | 1.31×10⁻¹² |
+| GPU 跨构型合并 | 1784 | 1378 | 7006 | 1.31×10⁻¹² |
+
+普通双流为默认。合并模式本次仅匹配到两次请求。该批次不代表完整 18 点扫描的峰值开销。复算可使用 `python -B LISE-Axial/batch_curve.py gpu bench`，附加 `merge` 可测合并模式。
+
+## 幺正推进验证
+
+在 N≤10 的完整振子壳层中，以步长 0.2 fm/c 推进 1,200 步，全程未加 Jy 约束。下表列出相对初态的最大绝对偏差。Jy 逐步记录，其他量每 10 步采样。
+
+| 双核体系 | 最大 ΔJy (ℏ) | 最大 ΔE (keV) | 最大粒子数偏差 | 最大幂等误差 |
+|---|---:|---:|---:|---:|
+| ¹⁶O+¹⁶O | 3.83×10⁻⁵ | 0.553 | 3.50×10⁻¹² | 1.28×10⁻¹² |
+| ²⁰O+²⁰O | 4.15×10⁻⁵ | 0.798 | 1.65×10⁻⁵ | 1.46×10⁻¹² |
+
+![两种氧核的无约束长时间演化](validation/long240/stability.png)
+
+[计算参数、原始轨迹和性能记录](validation/long240/README.md)。可用 `DUAL_METHOD=unitary` 选择指数中点法。保持广义密度幂等并不保证粒子数、能量和 Jy 严格守恒。以上是稳定性测试，未证明长轨迹的时间步长收敛。
 
 ## 已知限制
 

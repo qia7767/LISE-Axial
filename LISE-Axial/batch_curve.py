@@ -10,7 +10,10 @@ dev=sys.argv[1]
 gpu=dev=="gpu"
 if dev not in ("cpu","gpu"):raise ValueError(dev)
 small="smoke" in sys.argv
+bench="bench" in sys.argv
+if small and bench:raise ValueError("choose smoke or bench")
 out=Path("runs/curve-smoke" if small else "runs/dual")
+if bench:out=Path("runs/long240")/("merged" if "merge" in sys.argv else "streams")
 out.mkdir(parents=True,exist_ok=True)
 c=json.loads(Path("LISE-TESTS/survey/F18-batch.json").read_text())
 if small:c.update(nr=3,nz=6,dr=1.5,dz=1.5)
@@ -42,7 +45,7 @@ def one(item):
     except Exception:
         raise
 jobs=[(i,j) for j in range(5) for i in range(len(c["blocks"]))]
-if small:jobs=jobs[:4]
+if small or bench:jobs=jobs[:4]
 elif not gpu:jobs=jobs[:3]
 elif "extra" in sys.argv:jobs=c["extra"]
 else:jobs+=c["extra"]
